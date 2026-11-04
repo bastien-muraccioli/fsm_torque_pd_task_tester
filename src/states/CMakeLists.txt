@@ -1,3 +1,5 @@
 add_fsm_state_simple(FSMTorquePDTaskTester_Initial)
+add_fsm_state_simple(FSMTorquePDTaskTester_OSC)
+add_fsm_state_simple(FSMTorquePDTaskTester_Posture)
 
 add_fsm_data_directory(data)

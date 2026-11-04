@@ -28,16 +28,23 @@ collisions:
 
 ObserverPipelines:
 - name: Pipeline
+  gui: true
   observers:
     - type: Encoder
-      config:
-        velocity: encoderVelocities
+      velocity: encoderVelocities
+    - type: ExternalForcesObserver
+      estimation_method: MomentumObserver
+      torque_source_type: MotorTorqueMeasurement
+      residual_gain: 30.0
 
 # Implement some additional text states
 states: {}
 # Transitions map
 transitions:
-- [FSMTorquePDTaskTester_Initial, OK, FSMTorquePDTaskTester_Initial, Strict]
+- [FSMTorquePDTaskTester_Initial, OK, FSMTorquePDTaskTester_OSC, Strict]
+- [FSMTorquePDTaskTester_OSC, OK, FSMTorquePDTaskTester_Initial, Strict]
+- [FSMTorquePDTaskTester_Initial, Posture, FSMTorquePDTaskTester_Posture, Strict]
+- [FSMTorquePDTaskTester_Posture, OK, FSMTorquePDTaskTester_Initial, Strict]
 # Initial state
 init: FSMTorquePDTaskTester_Initial
 
