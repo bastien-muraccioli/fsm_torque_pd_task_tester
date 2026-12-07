@@ -38,15 +38,58 @@ ObserverPipelines:
       residual_gain: 30.0
 
 # Implement some additional text states
-states: {}
-# Transitions map
+states:
+  FSMTorquePDTaskTester_OSC_Singularity_Up:
+    base: FSMTorquePDTaskTester_OSC_Singularity
+    direction: [0.0, 0.0, 1.0]
+    speed: 0.05
+    distance: 0.6
 transitions:
-- [FSMTorquePDTaskTester_Initial, OK, FSMTorquePDTaskTester_OSC, Strict]
-- [FSMTorquePDTaskTester_OSC, OK, FSMTorquePDTaskTester_Initial, Strict]
-- [FSMTorquePDTaskTester_Initial, Posture, FSMTorquePDTaskTester_Posture, Strict]
-- [FSMTorquePDTaskTester_Posture, OK, FSMTorquePDTaskTester_Initial, Strict]
+- [FSMTorquePDTaskTester_TorqueJoint, OSC, FSMTorquePDTaskTester_OSC,  Strict]
+- [FSMTorquePDTaskTester_OSC, CARTESIAN, FSMTorquePDTaskTester_CartesianImpedance,  Strict]
+- [FSMTorquePDTaskTester_CartesianImpedance, TORQUE, FSMTorquePDTaskTester_TorqueJoint,  Strict]
+- [FSMTorquePDTaskTester_OSC, OSC_TORQUE, FSMTorquePDTaskTester_OSC_TorqueJoint,  Strict]
+- [FSMTorquePDTaskTester_OSC_TorqueJoint, TORQUE, FSMTorquePDTaskTester_TorqueJoint,  Strict]
+- [FSMTorquePDTaskTester_CartesianImpedance, CARTESIAN_TORQUE, FSMTorquePDTaskTester_CartesianImpedance_TorqueJoint,  Strict]
+- [FSMTorquePDTaskTester_CartesianImpedance_TorqueJoint, TORQUE, FSMTorquePDTaskTester_TorqueJoint,  Strict]
+- [FSMTorquePDTaskTester_OSC_Singularity_Up, TORQUE, FSMTorquePDTaskTester_TorqueJoint,  Strict]
 # Initial state
-init: FSMTorquePDTaskTester_Initial
+init: FSMTorquePDTaskTester_TorqueJoint
 
+# Controlled frame of the Cartesian tasks
 frame_name: tool_frame
-relative_frame_name: forearm_link
+# Reference frame of the CartesianImpedanceTask ("world" for an absolute target).
+# With a robot link (e.g. forearm_link) the target moves with that link, so the joints
+# between the base and that link get no stiffness and no damping from the task: only use it
+# in the CartesianImpedance_TorqueJoint state, where the TorqueJointTask holds them.
+relative_frame_name: world
+
+# Gains: scalar, vector, or {angular: ..., linear: ...} for the 6D tasks
+TorqueJointTask:
+  # Weight when the TorqueJointTask runs alone
+  weight: 1.0
+  # In the OSC_TorqueJoint / CartesianImpedance_TorqueJoint states the weight is
+  # set to (Cartesian task weight) / weightRatio, so the Cartesian task has priority
+  weightRatio: 1000.0
+  compensateGravity: true
+  # Kinova Gen3 (7 joints)
+  stiffness: [40.0, 40.0, 40.0, 40.0, 15.0, 15.0, 15.0]
+  damping: [15.0, 15.0, 15.0, 15.0, 8.5, 8.5, 8.5]
+
+OperationalSpaceTask:
+  weight: 1000.0
+  compensateGravity: true
+  compensateExternalForces: false
+  stiffness: {angular: 5.0, linear: 50.0}
+  damping: {angular: 4.5, linear: 15.0}
+  # Damped inversion: Lambda = (J M^-1 J^T + pinvDamping^2 I)^-1 (0: exact Lambda). Caps Lambda at
+  # 1 / pinvDamping^2 near singularities (0.1 -> 100 kg). At the stance, the smallest eigenvalue of
+  # J M^-1 J^T is ~0.08 on the Kinova, so 0.1 (+0.01) changes Lambda there by ~10%.
+  pinvDamping: 0.1
+
+CartesianImpedanceTask:
+  weight: 1000.0
+  compensateGravity: true
+  compensateExternalForces: false
+  stiffness: {angular: 20.0, linear: 300.0}
+  damping: {angular: 2.0, linear: 30.0}
